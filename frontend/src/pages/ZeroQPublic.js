@@ -26,7 +26,7 @@ export default function ZeroQPublic() {
       const response = await api.post('/zeroq/lookup', { kjsea_index: index, parent_phone: phone });
       setResult(response.data);
       if (!response.data.reporting_slot) {
-        const available = await api.get(`/zeroq/public/slots?kjsea_index=${encodeURIComponent(index)}&parent_phone=${encodeURIComponent(phone)}`);
+        const available = await api.post('/zeroq/public/slots', { kjsea_index: index, parent_phone: phone });
         setSlots(available.data || []);
       }
     } catch (e) { setError(e.message); }

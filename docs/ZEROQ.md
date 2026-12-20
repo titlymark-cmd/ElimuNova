@@ -66,7 +66,7 @@ A school officer registers a KJSEA placement against an existing submitted/enrol
       "placement_status": "placed"
     }
 
-Public lookup uses POST /api/v1/zeroq/lookup with kjsea_index and parent_phone. Available reporting slots are returned by GET /api/v1/zeroq/public/slots; booking uses POST /api/v1/zeroq/public/slot.
+Public lookup uses POST /api/v1/zeroq/lookup with kjsea_index and parent_phone. Available reporting slots are returned by POST /api/v1/zeroq/public/slots (the parent phone is sent in the request body); booking uses POST /api/v1/zeroq/public/slot.
 
 ## QR and gate security
 

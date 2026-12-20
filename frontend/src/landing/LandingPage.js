@@ -14,7 +14,7 @@ export default function LandingPage() {
         <a href="#top" aria-label="ElimuPro home"><Logo /></a>
         <div className="lp-links">
           {/* Anchors below #roles point to sections that will be built from the next screenshots */}
-          <a href="#features">Features</a><a href="#roles">Roles</a><a href="#how">How it works</a>
+          <a href="#features">Features</a><a href="#roles">Roles</a><a href="#how">How it works</a><Link to="/zeroq">ZeroQ placement</Link>
         </div>
         <div className="lp-actions"><Link className="lp-login" to={LOGIN}>Login</Link><Link className="lp-btn gold" to={SIGNUP}>Get started</Link></div>
       </nav>

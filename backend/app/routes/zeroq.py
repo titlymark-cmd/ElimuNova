@@ -320,10 +320,11 @@ def public_lookup():
     })
 
 
-@bp.get("/public/slots")
+@bp.post("/public/slots")
 def public_reporting_slots():
-    index = (request.args.get("kjsea_index") or "").strip().upper()
-    phone = normalize_phone(request.args.get("parent_phone"))
+    payload = request.get_json(silent=True) or {}
+    index = (payload.get("kjsea_index") or "").strip().upper()
+    phone = normalize_phone(payload.get("parent_phone"))
     placement = _public_placement(index, phone) if index and phone else None
     if not placement:
         return err("No matching placement was found", 404)
@@ -349,7 +350,7 @@ def public_book_slot():
     placement = ZeroQPlacement.query.filter_by(kjsea_index=index, parent_phone=phone).first()
     if not placement:
         return err("No matching placement was found", 404)
-    slot = ZeroQReportingSlot.query.filter_by(id=slot_id, school_id=placement.school_id).first()
+    slot = ZeroQReportingSlot.query.filter_by(id=slot_id, school_id=placement.school_id).with_for_update().first()
     if not slot or slot.starts_at <= datetime.utcnow():
         return err("This reporting slot is unavailable", 404)
     booked = ZeroQPlacement.query.filter_by(school_id=placement.school_id, slot_id=slot.id).count()
@@ -401,9 +402,12 @@ def register_placement():
         return err("Enter a valid KJSEA index and parent phone", 422)
     if ZeroQPlacement.query.filter_by(school_id=g.user.school_id, kjsea_index=index).first():
         return err("That KJSEA index is already registered for this school", 409)
+    placement_status = payload.get("placement_status") or "placed"
+    if placement_status not in ("placed", "pending", "not_placed"):
+        return err("Placement status must be placed, pending or not_placed", 422)
     placement = ZeroQPlacement(school_id=g.user.school_id, application_id=application.id,
                                kjsea_index=index, parent_phone=phone,
-                               placement_status=payload.get("placement_status") or "placed")
+                               placement_status=placement_status)
     db.session.add(placement)
     audit("zeroq.placement.registered", "application", application.id, {"kjsea_index": index})
     db.session.commit()
