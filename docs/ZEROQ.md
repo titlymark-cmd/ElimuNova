@@ -10,7 +10,7 @@ ZeroQ is an additive digital admission-pass and arrival-check-in module inside E
 4. The API validates the token, expiry, revocation, school binding, admission state, and one-time scan claim. It returns a student record only to an authorized officer from the same school.
 5. The officer confirms the returned record and completes admission. A repeat scan cannot complete the admission a second time.
 
-The admin overview and today's arrival queue are available at `/admin/zeroq` and `/admin/zeroq/queue`. These screens use the existing responsive ElimuPro shell and role guards.
+The admin overview and today's arrival queue are available at `/admin/zeroq` and `/admin/zeroq/queue`. These screens use the existing responsive ElimuPro shell and role guards. Parents can view read-only application and pass progress for linked children at `/parent/zeroq`; this endpoint returns pass metadata only and never exposes the QR bearer token. Students issue and hold their own QR pass at `/student/zeroq`.
 
 ## Schema
 
