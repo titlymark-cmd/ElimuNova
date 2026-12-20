@@ -1,5 +1,5 @@
 import { useFetch } from '../../hooks/useFetch';
-import { Empty, ErrorState, Loading } from '../../components/ui';
+import { ErrorState, Loading } from '../../components/ui';
 import '../admin/zeroq.css';
 
 const LABELS = {

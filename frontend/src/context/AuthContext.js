@@ -47,6 +47,7 @@ export const homeFor = (user) => {
   if (user.role === 'student') return user.is_enrolled ? '/student' : '/student/application';
   if (user.role === 'super_admin') return '/platform';
   if (user.role === 'parent') return '/parent';
+  if (user.role === 'gate_officer') return '/gate';
   if (user.role === 'teacher' || user.role === 'class_teacher') return '/teacher';
   if (user.role === 'bursar') return '/admin/fees';
   return '/admin';

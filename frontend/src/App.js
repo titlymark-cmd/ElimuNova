@@ -43,13 +43,13 @@ const APPLICANT_SIDE = [{ to: '/student/application', label: 'My Application', i
 const ADMIN_NAV = [
   { to: '/admin', label: 'Dashboard', icon: 'home', end: true }, { to: '/admin/applications', label: 'Applications', icon: 'file' },
   { to: '/admin/zeroq', label: 'ZeroQ Admissions', icon: 'file' },
-  { to: '/admin/zeroq/officer', label: 'ZeroQ Officer', icon: 'clipboard-check' },
+  { to: '/admin/zeroq/officer', label: 'ZeroQ Officer', icon: 'file' },
   { to: '/admin/zeroq/principal', label: 'ZeroQ Principal', icon: 'chart' },
   { to: '/admin/students', label: 'Students', icon: 'users' }, { to: '/admin/teachers', label: 'Teachers', icon: 'book' }, { to: '/admin/parents', label: 'Parents', icon: 'users' }, { to: '/admin/classes', label: 'Classes & Streams', icon: 'school' },
   { to: '/admin/fees', label: 'Fees & Payments', icon: 'wallet' }, { to: '/admin/announcements', label: 'Announcements', icon: 'bell' },
 ];
 const BURSAR_NAV = [ADMIN_NAV[0], ADMIN_NAV.find((n) => n.to === '/admin/fees')];
-const GATE_NAV = [{ to: '/gate', label: 'Gate Mode', icon: 'scan', end: true }];
+const GATE_NAV = [{ to: '/gate', label: 'Gate Mode', icon: 'file', end: true }];
 const PARENT_NAV = [
   { to: '/parent', label: 'My children', icon: 'users', end: true }, { to: '/parent/zeroq', label: 'ZeroQ', icon: 'file' }, { to: '/parent/announcements', label: 'News', icon: 'bell' },
   { to: '/parent/settings', label: 'Settings', icon: 'gear' },
