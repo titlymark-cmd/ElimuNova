@@ -6,10 +6,10 @@ from flask import Blueprint, g, request
 from sqlalchemy import or_
 
 from ..extensions import db
-from ..models import Student, StudentApplication, ZeroQPass, ZeroQScan
+from ..models import (Student, StudentApplication, ZeroQPass, ZeroQScan, ZeroQStaff, ZeroQReportingSlot,\n                      ZeroQPlacement, ZeroQDocumentReview, ApplicationDocument, AuditLog)
 from ..utils.responses import err, ok
 from ..utils.security import ADMIN_ROLES, audit, roles_required
-from ..utils.validation import paginate
+from ..utils.validation import paginate, normalize_phone
 
 bp = Blueprint("zeroq", __name__, url_prefix="/api/zeroq")
 PASS_LIFETIME_DAYS = 30
@@ -277,3 +277,229 @@ def revoke_pass(pass_id):
           {"reference": admission_pass.reference})
     db.session.commit()
     return ok(admission_pass.to_dict(), message="Admission pass revoked")
+
+
+def _staff_role(*roles):
+    membership = ZeroQStaff.query.filter_by(user_id=g.user.id, school_id=g.user.school_id).first()
+    return membership if membership and membership.role in roles else None
+
+
+@bp.post("/lookup")
+def public_lookup():
+    """Public status lookup. It never returns a QR bearer token or private file URL."""
+    payload = request.get_json(silent=True) or {}
+    index = (payload.get("kjsea_index") or "").strip().upper()
+    phone = normalize_phone(payload.get("parent_phone"))
+    if not index or len(index) > 40 or not phone:
+        return err("Enter a valid KJSEA index number and Kenyan parent phone", 422)
+    placement = ZeroQPlacement.query.filter_by(kjsea_index=index, parent_phone=phone).first()
+    if not placement:
+        return err("No matching placement was found. Check the details or contact the school.", 404)
+    application = placement.application
+    reviews = {review.document_id: review.status for review in ZeroQDocumentReview.query.filter_by(
+        school_id=placement.school_id).all()}
+    documents = [{"type": doc.doc_type, "status": reviews.get(doc.id, "pending")}
+                 for doc in application.documents]
+    slot = placement.slot
+    return ok({
+        "applicant": application.to_dict(),
+        "school": application.applicant.school.to_dict(public=True),
+        "placement_status": placement.placement_status,
+        "application_status": application.status,
+        "documents": documents,
+        "documents_complete": bool(documents) and all(doc["status"] == "verified" for doc in documents),
+        "reporting_slot": ({"id": slot.id, "starts_at": slot.starts_at.isoformat(),
+                           "ends_at": slot.ends_at.isoformat()} if slot else None),
+    })
+
+
+@bp.get("/public/slots")
+def public_reporting_slots():
+    index = (request.args.get("kjsea_index") or "").strip().upper()
+    phone = normalize_phone(request.args.get("parent_phone"))
+    placement = ZeroQPlacement.query.filter_by(kjsea_index=index, parent_phone=phone).first() if index and phone else None
+    if not placement:
+        return err("No matching placement was found", 404)
+    slots = ZeroQReportingSlot.query.filter_by(school_id=placement.school_id).filter(
+        ZeroQReportingSlot.starts_at > datetime.utcnow()).order_by(ZeroQReportingSlot.starts_at.asc()).all()
+    result = []
+    for slot in slots:
+        booked = ZeroQPlacement.query.filter_by(school_id=placement.school_id, slot_id=slot.id).count()
+        if booked < slot.capacity:
+            result.append({"id": slot.id, "starts_at": slot.starts_at.isoformat(),
+                           "ends_at": slot.ends_at.isoformat(), "remaining": slot.capacity - booked})
+    return ok(result)
+
+
+@bp.post("/public/slot")
+def public_book_slot():
+    payload = request.get_json(silent=True) or {}
+    index = (payload.get("kjsea_index") or "").strip().upper()
+    phone = normalize_phone(payload.get("parent_phone"))
+    slot_id = payload.get("slot_id")
+    if not index or not phone or not slot_id:
+        return err("Enter your KJSEA index, parent phone and reporting slot", 422)
+    placement = ZeroQPlacement.query.filter_by(kjsea_index=index, parent_phone=phone).first()
+    if not placement:
+        return err("No matching placement was found", 404)
+    slot = ZeroQReportingSlot.query.filter_by(id=slot_id, school_id=placement.school_id).first()
+    if not slot or slot.starts_at <= datetime.utcnow():
+        return err("This reporting slot is unavailable", 404)
+    booked = ZeroQPlacement.query.filter_by(school_id=placement.school_id, slot_id=slot.id).count()
+    if booked >= slot.capacity:
+        return err("This reporting slot is full", 409)
+    placement.slot_id = slot.id
+    audit("zeroq.slot.booked", "placement", placement.id, {"slot_id": slot.id})
+    db.session.commit()
+    return ok({"slot_id": slot.id, "starts_at": slot.starts_at.isoformat(),
+               "ends_at": slot.ends_at.isoformat()})
+
+
+@bp.get("/staff/applicants")
+@roles_required(*ADMIN_ROLES, "teacher", "class_teacher")
+def staff_applicants():
+    if not _staff_role("officer", "principal"):
+        return err("ZeroQ staff access is required", 403)
+    rows = ZeroQPlacement.query.filter_by(school_id=g.user.school_id).order_by(
+        ZeroQPlacement.created_at.desc()).all()
+    output = []
+    for placement in rows:
+        docs = []
+        for document in placement.application.documents:
+            review = ZeroQDocumentReview.query.filter_by(document_id=document.id,
+                                                         school_id=g.user.school_id).first()
+            docs.append({"id": document.id, "type": document.doc_type,
+                         "file_name": document.file_name, "status": review.status if review else "pending",
+                         "note": review.note if review else None})
+        output.append({"id": placement.id, "kjsea_index": placement.kjsea_index,
+                       "placement_status": placement.placement_status,
+                       "application": placement.application.to_dict(detail=True),
+                       "documents": docs, "slot_id": placement.slot_id})
+    return ok(output)
+
+
+@bp.post("/staff/placements")
+@roles_required(*ADMIN_ROLES)
+def register_placement():
+    if not _staff_role("officer", "principal"):
+        return err("ZeroQ officer access is required", 403)
+    payload = request.get_json(silent=True) or {}
+    application = StudentApplication.query.filter_by(
+        id=payload.get("application_id"), school_id=g.user.school_id).first()
+    index = (payload.get("kjsea_index") or "").strip().upper()
+    phone = normalize_phone(payload.get("parent_phone"))
+    if not application or application.status not in ("submitted", "under_review", "approved", "enrolled"):
+        return err("A submitted application for this school is required", 404)
+    if not index or len(index) > 40 or not phone:
+        return err("Enter a valid KJSEA index and parent phone", 422)
+    if ZeroQPlacement.query.filter_by(school_id=g.user.school_id, kjsea_index=index).first():
+        return err("That KJSEA index is already registered for this school", 409)
+    placement = ZeroQPlacement(school_id=g.user.school_id, application_id=application.id,
+                               kjsea_index=index, parent_phone=phone,
+                               placement_status=payload.get("placement_status") or "placed")
+    db.session.add(placement)
+    audit("zeroq.placement.registered", "application", application.id, {"kjsea_index": index})
+    db.session.commit()
+    return ok({"id": placement.id, "kjsea_index": placement.kjsea_index}, status=201)
+
+
+@bp.get("/staff/slots")
+@roles_required(*ADMIN_ROLES)
+def staff_reporting_slots():
+    if not _staff_role("officer", "principal"):
+        return err("ZeroQ staff access is required", 403)
+    slots = ZeroQReportingSlot.query.filter_by(school_id=g.user.school_id).order_by(
+        ZeroQReportingSlot.starts_at.asc()).all()
+    return ok([{"id": slot.id, "starts_at": slot.starts_at.isoformat(),
+                "ends_at": slot.ends_at.isoformat(), "capacity": slot.capacity,
+                "booked": ZeroQPlacement.query.filter_by(school_id=g.user.school_id, slot_id=slot.id).count()}
+               for slot in slots])
+
+
+@bp.post("/staff/slots")
+@roles_required(*ADMIN_ROLES)
+def create_reporting_slot():
+    if not _staff_role("officer", "principal"):
+        return err("ZeroQ staff access is required", 403)
+    payload = request.get_json(silent=True) or {}
+    try:
+        starts = datetime.fromisoformat(payload.get("starts_at", "").replace("Z", "+00:00")).replace(tzinfo=None)
+        ends = datetime.fromisoformat(payload.get("ends_at", "").replace("Z", "+00:00")).replace(tzinfo=None)
+        capacity = int(payload.get("capacity", 50))
+    except (TypeError, ValueError):
+        return err("Enter valid slot dates and capacity", 422)
+    if ends <= starts or capacity < 1 or capacity > 1000:
+        return err("Slot end must follow its start and capacity must be 1–1000", 422)
+    slot = ZeroQReportingSlot(school_id=g.user.school_id, starts_at=starts, ends_at=ends,
+                              capacity=capacity, created_by=g.user.id)
+    db.session.add(slot)
+    audit("zeroq.slot.created", "reporting_slot", None, {"starts_at": starts.isoformat(), "capacity": capacity})
+    db.session.commit()
+    return ok({"id": slot.id, "starts_at": starts.isoformat(), "ends_at": ends.isoformat(),
+               "capacity": capacity, "booked": 0}, status=201)
+
+
+@bp.post("/staff/documents/<int:document_id>/review")
+@roles_required(*ADMIN_ROLES)
+def review_document(document_id):
+    if not _staff_role("officer", "principal"):
+        return err("ZeroQ officer access is required", 403)
+    document = ApplicationDocument.query.filter_by(id=document_id, school_id=g.user.school_id).first()
+    if not document:
+        return err("Document not found", 404)
+    payload = request.get_json(silent=True) or {}
+    status = payload.get("status")
+    if status not in ("verified", "rejected"):
+        return err("Status must be verified or rejected", 422)
+    note = (payload.get("note") or "").strip()
+    if status == "rejected" and not note:
+        return err("Add a reason when rejecting a document", 422)
+    review = ZeroQDocumentReview.query.filter_by(document_id=document.id,
+                                                 school_id=g.user.school_id).first()
+    if not review:
+        review = ZeroQDocumentReview(document_id=document.id, school_id=g.user.school_id)
+        db.session.add(review)
+    review.status, review.note, review.checked_by = status, note or None, g.user.id
+    audit("zeroq.document." + status, "application_document", document.id, {"note": note})
+    db.session.commit()
+    return ok({"document_id": document.id, "status": review.status, "note": review.note})
+
+
+@bp.get("/principal/overview")
+@roles_required(*ADMIN_ROLES)
+def principal_overview():
+    if not _staff_role("principal"):
+        return err("ZeroQ principal access is required", 403)
+    school_id = g.user.school_id
+    placements = ZeroQPlacement.query.filter_by(school_id=school_id).all()
+    passes = ZeroQPass.query.filter_by(school_id=school_id).all()
+    docs_ok = 0
+    for placement in placements:
+        documents = placement.application.documents
+        if documents and all((ZeroQDocumentReview.query.filter_by(
+                document_id=doc.id, school_id=school_id).first() or
+                ZeroQDocumentReview(status="pending")).status == "verified" for doc in documents):
+            docs_ok += 1
+    today = date.today()
+    logs = AuditLog.query.filter_by(school_id=school_id).order_by(
+        AuditLog.created_at.desc()).limit(20).all()
+    return ok({
+        "placed": len(placements),
+        "docs_ok": docs_ok,
+        "admitted_today": sum(bool(item.used_at) and item.used_at.date() == today for item in passes),
+        "pending": sum(item.application.status in ("submitted", "under_review", "changes_required")
+                       for item in placements),
+        "audit": [{"action": item.action, "created_at": item.created_at.isoformat(),
+                   "entity": item.entity, "entity_id": item.entity_id} for item in logs],
+    })
+
+
+@bp.post("/sms")
+@roles_required(*ADMIN_ROLES)
+def sms_readiness_stub():
+    return err("SMS provider integration is not configured yet (TODO).", 501)
+
+
+@bp.post("/ussd")
+def ussd_readiness_stub():
+    return err("USSD provider integration is not configured yet (TODO).", 501)

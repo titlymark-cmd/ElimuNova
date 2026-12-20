@@ -20,6 +20,7 @@ import ParentDashboard from './pages/parent/Dashboard';
 import ParentChild from './pages/parent/Child';
 import ParentAnnouncements from './pages/parent/Announcements';
 import ParentZeroQ from './pages/parent/ZeroQ';
+import ZeroQPublic from './pages/ZeroQPublic';
 import TeacherDashboard from './pages/teacher/Dashboard';
 import TeacherClasses from './pages/teacher/Classes';
 import TeacherResults from './pages/teacher/Results';
@@ -69,6 +70,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/" element={<Home />} />
+      <Route path="/zeroq" element={<ZeroQPublic />} />
       {/* /login and /signup share one persistent "open book" layout (AuthBook renders Login and Signup itself)
           so the page-turn can animate between them. Paths are unchanged. */}
       <Route element={<AuthBook />}>

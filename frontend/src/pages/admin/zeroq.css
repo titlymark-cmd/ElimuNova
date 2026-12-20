@@ -88,3 +88,25 @@
 .zeroq-parent-meta span { display: block; margin-bottom: .2rem; color: var(--muted); font-size: .72rem; }
 .zeroq-parent-meta strong { display: block; overflow-wrap: anywhere; font-size: .9rem; text-transform: capitalize; }
 .zeroq-parent-note { margin: 0; color: #B8C8C1; font-size: .78rem; }
+
+.zeroq-public { min-height:100vh; padding:clamp(1rem,4vw,2.5rem); color:#F4F7F4; background:radial-gradient(circle at 15% 0%,rgba(57,211,83,.18),transparent 36%),linear-gradient(150deg,#064E3B,#111827 72%); }
+.zeroq-public-head { max-width:900px; margin:0 auto 2rem; display:flex; justify-content:space-between; align-items:center; gap:1rem; }
+.zeroq-public-head > div:first-child { display:flex; align-items:center; gap:.7rem; }
+.zeroq-public-head small { display:block; color:#B7D5C4; font-size:.7rem; }
+.zeroq-public-brand { display:grid; place-items:center; width:44px; height:44px; border:1px solid #39D353; border-radius:14px 5px 14px 5px; color:#39D353; font-size:1.4rem; font-weight:900; }
+.zeroq-language { display:flex; gap:.35rem; }
+.zeroq-language button { border:1px solid #ffffff30; border-radius:999px; padding:.45rem .75rem; color:#fff; background:#ffffff0d; }
+.zeroq-language button[aria-pressed="true"] { border-color:#39D353; background:#39D35320; }
+.zeroq-public-card { max-width:620px; margin:0 auto; padding:clamp(1.2rem,4vw,2rem); border:1px solid #ffffff25; border-radius:22px; background:rgba(255,255,255,.08); backdrop-filter:blur(16px); box-shadow:0 24px 80px #0003; }
+.zeroq-public-kicker { color:#39D353; font-size:.7rem; font-weight:800; letter-spacing:.14em; }
+.zeroq-public-card h1 { margin:.5rem 0; font-size:clamp(1.8rem,6vw,2.5rem); }
+.zeroq-public-card > p { color:#C4D6CC; margin:0 0 1.4rem; }
+.zeroq-public-card .input { color:#fff; background:#071B16; border-color:#ffffff2b; }
+.zeroq-public-card .field { margin-bottom:.8rem; }
+.zeroq-public-result { display:grid; gap:.9rem; margin-top:1.2rem; padding:1rem; border:1px solid #39D35355; border-radius:16px; background:#071B16aa; }
+.zeroq-public-result > div:first-child { display:flex; justify-content:space-between; gap:1rem; }
+.zeroq-public-result h2,.zeroq-public-result p { margin:0; }
+.zeroq-public-result > div span,.zeroq-public-result small { color:#B7D5C4; }
+.zeroq-public-docs > div { display:flex; justify-content:space-between; gap:1rem; padding:.45rem 0; border-bottom:1px solid #ffffff18; }
+.zeroq-public-slot,.zeroq-slot-picker { padding-top:.6rem; border-top:1px solid #ffffff18; }
+.zeroq-slot-picker label { display:block; margin-bottom:.4rem; font-size:.85rem; }
