@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { BrowserQRCodeReader } from '@zxing/browser';
 import { Link } from 'react-router-dom';
 import { Alert, Button, Empty, ErrorState, Loading, Pager } from '../../components/ui';
@@ -63,27 +63,91 @@ export function ZeroQQueue() {
   );
 }
 
-export function ZeroQScanner() {
+const OFFLINE_SCAN_KEY = 'zeroq_offline_scan_queue';
+
+export function ZeroQScanner({ gateMode = false }) {
   const videoRef = useRef(null);
   const controlsRef = useRef(null);
   const scanningRef = useRef(false);
   const [camera, setCamera] = useState('idle');
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [manualToken, setManualToken] = useState('');
   const [busy, setBusy] = useState(false);
+  const [queued, setQueued] = useState(() => {
+    try { return JSON.parse(localStorage.getItem(OFFLINE_SCAN_KEY) || '[]').length; }
+    catch (e) { return 0; }
+  });
 
-  useEffect(() => () => controlsRef.current?.stop(), []);
+  const queueOffline = (qrValue) => {
+    try {
+      const items = JSON.parse(localStorage.getItem(OFFLINE_SCAN_KEY) || '[]');
+      items.push({ qr_value: qrValue, queued_at: new Date().toISOString() });
+      localStorage.setItem(OFFLINE_SCAN_KEY, JSON.stringify(items));
+      setQueued(items.length);
+      setResult({ valid: false, status: 'queued_offline', message: 'Saved on this device. Not admitted. Reconnect to verify this pass.' });
+      setNotice('Offline scan saved. Admission is not confirmed.');
+    } catch (e) {
+      setError('This device could not save the offline scan. Reconnect and scan again.');
+    }
+  };
+
+  const syncQueued = useCallback(async () => {
+    if (!navigator.onLine) return;
+    let items = [];
+    try { items = JSON.parse(localStorage.getItem(OFFLINE_SCAN_KEY) || '[]'); }
+    catch (e) { setError('The offline scan queue could not be read.'); return; }
+    if (!items.length) return;
+    setBusy(true);
+    setNotice('Checking saved scans with the school server…');
+    const remaining = [];
+    let synced = 0;
+    let latest = null;
+    for (const item of items) {
+      try {
+        const response = await api.post('/zeroq/scan', { qr_value: item.qr_value });
+        latest = response.data;
+        synced += 1;
+      } catch (e) {
+        remaining.push(item);
+      }
+    }
+    localStorage.setItem(OFFLINE_SCAN_KEY, JSON.stringify(remaining));
+    setQueued(remaining.length);
+    if (latest) setResult(latest);
+    setNotice(`${synced} saved scan(s) checked by the server. ${remaining.length} still waiting.`);
+    setBusy(false);
+  }, []);
+
+  useEffect(() => {
+    const onOnline = () => { void syncQueued(); };
+    window.addEventListener('online', onOnline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      controlsRef.current?.stop();
+    };
+  }, [syncQueued]);
 
   const validate = async (qrValue) => {
+    const value = (qrValue || '').trim();
+    if (!value) { setError('Enter or scan a ZeroQ code first.'); return; }
     setBusy(true);
     setError('');
+    setNotice('');
     setResult(null);
+    if (!navigator.onLine) {
+      queueOffline(value);
+      setBusy(false);
+      scanningRef.current = false;
+      return;
+    }
     try {
-      const response = await api.post('/zeroq/scan', { qr_value: qrValue });
+      const response = await api.post('/zeroq/scan', { qr_value: value });
       setResult(response.data);
     } catch (e) {
       setError(e.status === 0
-        ? 'Network unavailable. This scan is not verified. Reconnect and scan again.'
+        ? 'Network unavailable. This scan is not verified. Reconnect and try again.'
         : `${e.message} This scan is not verified.`);
     } finally {
       setBusy(false);
@@ -96,7 +160,7 @@ export function ZeroQScanner() {
     setResult(null);
     if (!navigator.mediaDevices?.getUserMedia) {
       setCamera('error');
-      setError('Camera access is not available. Use a secure HTTPS page or localhost and check browser permissions.');
+      setError('Camera access is not available. Use HTTPS and check browser permissions.');
       return;
     }
     setCamera('starting');
@@ -112,14 +176,14 @@ export function ZeroQScanner() {
       setCamera('active');
     } catch (e) {
       setCamera('error');
-      if (e.name === 'NotAllowedError') setError('Camera permission was denied. Allow camera access in your browser settings and try again.');
+      if (e.name === 'NotAllowedError') setError('Camera permission was denied. Allow camera access and try again.');
       else if (e.name === 'NotFoundError') setError('No camera was found on this device.');
       else setError('The camera could not start. Check that it is not being used by another app.');
     }
   };
 
   const complete = async () => {
-    if (!result?.valid || !result.pass?.id) return;
+    if (!result?.valid || !result.pass?.id || gateMode) return;
     setBusy(true);
     setError('');
     try {
@@ -134,22 +198,31 @@ export function ZeroQScanner() {
 
   return (
     <div className="zeroq-page stack">
-      <div className="zeroq-heading"><span className="zeroq-kicker">ADMISSIONS OPERATIONS</span><h1>QR scanner</h1><p>Scan a student’s ZeroQ admission pass to validate it with the school server.</p></div>
+      <div className="zeroq-heading"><span className="zeroq-kicker">{gateMode ? 'SECURE ARRIVAL CHECK-IN' : 'ADMISSIONS OPERATIONS'}</span><h1>{gateMode ? 'Gate Mode' : 'QR scanner'}</h1><p>Scan a student pass or enter its code. Every admission decision is verified by the school server.</p></div>
       {error && <Alert type="error">{error}</Alert>}
+      {notice && <Alert type="info">{notice}</Alert>}
       <div className="zeroq-scanner">
         <video ref={videoRef} className={`zeroq-video ${camera === 'active' ? 'visible' : ''}`} muted playsInline />
-        {camera !== 'active' && <div className="zeroq-camera-state"><div className="zeroq-camera-mark">ZQ</div><strong>{camera === 'starting' ? 'Starting camera…' : 'Camera is off'}</strong><span>Camera permission is requested only when you open the scanner.</span></div>}
+        {camera !== 'active' && <div className="zeroq-camera-state"><div className="zeroq-camera-mark">ZQ</div><strong>{camera === 'starting' ? 'Starting camera…' : 'Camera is off'}</strong><span>Camera access starts only when you open the scanner.</span></div>}
         {camera === 'active' && <div className="zeroq-scan-frame" aria-hidden="true" />}
       </div>
-      <div className="row wrap">{camera === 'active' ? <Button variant="secondary" onClick={() => { controlsRef.current?.stop(); setCamera('idle'); }}>Stop camera</Button> : <Button onClick={start} disabled={busy || camera === 'starting'}>{camera === 'starting' ? 'Starting camera…' : 'Open camera scanner'}</Button>}{busy && <span className="muted">Validating with school server…</span>}</div>
-      {result && <section className={`zeroq-result ${result.valid ? 'verified' : 'rejected'}`} aria-live="polite">
-        <div className="row between wrap"><div><span className="zeroq-kicker">SERVER VALIDATION</span><h2>{result.status === 'completed' ? 'Admission complete' : result.valid ? 'Pass verified' : `Pass ${result.status.replace('_', ' ')}`}</h2></div><span className={`zeroq-status ${result.valid ? 'verified' : result.status}`}>{result.status.replace('_', ' ')}</span></div>
+      <div className="row wrap">
+        {camera === 'active' ? <Button variant="secondary" onClick={() => { controlsRef.current?.stop(); setCamera('idle'); }}>Stop camera</Button> : <Button onClick={start} disabled={busy || camera === 'starting'}>{camera === 'starting' ? 'Starting camera…' : 'Open camera scanner'}</Button>}
+        {busy && <span className="muted">Checking with school server…</span>}
+      </div>
+      <div className="card zeroq-empty">
+        <label className="field"><span>Enter QR token</span><input className="input" value={manualToken} onChange={(e) => setManualToken(e.target.value)} placeholder="ZEROQ1.…" autoComplete="off" /></label>
+        <Button block loading={busy} onClick={() => { const value = manualToken; setManualToken(''); void validate(value); }}>Validate code</Button>
+      </div>
+      {queued > 0 && <div className="alert warning" role="status">{queued} offline scan(s) waiting for a connection. They are not admitted until verified online. <Button variant="secondary" onClick={syncQueued} disabled={!navigator.onLine || busy}>Sync now</Button></div>}
+      {result && <section className={`zeroq-result ${result.valid ? 'verified' : 'rejected'} ${result.status === 'queued_offline' ? 'queued' : ''}`} aria-live="polite">
+        <div className="row between wrap"><div><span className="zeroq-kicker">{result.status === 'queued_offline' ? 'OFFLINE QUEUE' : 'SERVER VALIDATION'}</span><h2>{result.status === 'completed' ? 'Admission complete' : result.status === 'queued_offline' ? 'Saved · Not admitted' : result.valid ? (gateMode ? 'ADMITTED' : 'Pass verified') : `Pass ${result.status.replace(/_/g, ' ')}`}</h2></div><span className={`zeroq-status ${result.valid ? 'verified' : result.status}`}>{result.status.replace(/_/g, ' ')}</span></div>
         <p>{result.message}</p>
         {result.valid && <><div className="zeroq-verify-grid"><div><span>Student</span><strong>{result.student.full_name}</strong></div><div><span>Admission number</span><strong>{result.student.admission_number}</strong></div><div><span>Class</span><strong>{result.student.class || '-'}</strong></div><div><span>Institution</span><strong>{result.student.institution}</strong></div><div><span>Admission status</span><strong>{result.student.admission_status}</strong></div><div><span>Documents on file</span><strong>{result.student.document_count}</strong></div></div>
-          {result.status === 'verified' && <Button onClick={complete} loading={busy}>Complete admission</Button>}
+          {!gateMode && result.status === 'verified' && <Button onClick={complete} loading={busy}>Complete admission</Button>}
         </>}
       </section>}
-      <p className="small muted">A scan is never shown as verified while offline. Keep the student at the verification point until the server response is visible.</p>
+      <p className="small muted">Offline scans are stored on this device and checked after reconnection. They are never treated as admitted while offline.</p>
     </div>
   );
 }

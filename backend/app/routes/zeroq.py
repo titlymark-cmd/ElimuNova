@@ -173,8 +173,10 @@ def queue():
 
 
 @bp.post("/scan")
-@roles_required(*ADMIN_ROLES)
+@roles_required(*ADMIN_ROLES, "gate_officer")
 def scan():
+    if g.user.role == "gate_officer" and not _staff_role("gate"):
+        return err("ZeroQ gate access is required", 403)
     payload = request.get_json(silent=True) or {}
     value = payload.get("qr_value")
     if not isinstance(value, str) or len(value) > 128 or not value.startswith("ZEROQ1."):
@@ -284,6 +286,11 @@ def _staff_role(*roles):
     return membership if membership and membership.role in roles else None
 
 
+def _public_placement(index, phone):
+    matches = ZeroQPlacement.query.filter_by(kjsea_index=index, parent_phone=phone).limit(2).all()
+    return matches[0] if len(matches) == 1 else None
+
+
 @bp.post("/lookup")
 def public_lookup():
     """Public status lookup. It never returns a QR bearer token or private file URL."""
@@ -292,7 +299,7 @@ def public_lookup():
     phone = normalize_phone(payload.get("parent_phone"))
     if not index or len(index) > 40 or not phone:
         return err("Enter a valid KJSEA index number and Kenyan parent phone", 422)
-    placement = ZeroQPlacement.query.filter_by(kjsea_index=index, parent_phone=phone).first()
+    placement = _public_placement(index, phone)
     if not placement:
         return err("No matching placement was found. Check the details or contact the school.", 404)
     application = placement.application
@@ -317,7 +324,7 @@ def public_lookup():
 def public_reporting_slots():
     index = (request.args.get("kjsea_index") or "").strip().upper()
     phone = normalize_phone(request.args.get("parent_phone"))
-    placement = ZeroQPlacement.query.filter_by(kjsea_index=index, parent_phone=phone).first() if index and phone else None
+    placement = _public_placement(index, phone) if index and phone else None
     if not placement:
         return err("No matching placement was found", 404)
     slots = ZeroQReportingSlot.query.filter_by(school_id=placement.school_id).filter(

@@ -47,7 +47,7 @@ export default function ZeroQPublic() {
   return (
     <main className="zeroq-public">
       <header className="zeroq-public-head">
-        <div><span className="zeroq-public-brand">Q</span><div><strong>ZeroQ</strong><small>Powered by ElimuNova</small></div></div>
+        <div><img className="zeroq-public-logo" src="/zeroq-logo.svg" alt="ZeroQ — Powered by ElimuNova" /><div><strong>ZeroQ</strong><small>Powered by ElimuNova</small></div></div>
         <div className="zeroq-language"><button type="button" onClick={() => setLang('en')} aria-pressed={lang === 'en'}>{t.en}</button><button type="button" onClick={() => setLang('sw')} aria-pressed={lang === 'sw'}>{t.sw}</button></div>
       </header>
       <section className="zeroq-public-card">

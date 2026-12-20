@@ -93,6 +93,7 @@
 .zeroq-public-head { max-width:900px; margin:0 auto 2rem; display:flex; justify-content:space-between; align-items:center; gap:1rem; }
 .zeroq-public-head > div:first-child { display:flex; align-items:center; gap:.7rem; }
 .zeroq-public-head small { display:block; color:#B7D5C4; font-size:.7rem; }
+.zeroq-public-logo { display:block; width:48px; height:48px; object-fit:contain; border-radius:12px; }
 .zeroq-public-brand { display:grid; place-items:center; width:44px; height:44px; border:1px solid #39D353; border-radius:14px 5px 14px 5px; color:#39D353; font-size:1.4rem; font-weight:900; }
 .zeroq-language { display:flex; gap:.35rem; }
 .zeroq-language button { border:1px solid #ffffff30; border-radius:999px; padding:.45rem .75rem; color:#fff; background:#ffffff0d; }
@@ -110,3 +111,13 @@
 .zeroq-public-docs > div { display:flex; justify-content:space-between; gap:1rem; padding:.45rem 0; border-bottom:1px solid #ffffff18; }
 .zeroq-public-slot,.zeroq-slot-picker { padding-top:.6rem; border-top:1px solid #ffffff18; }
 .zeroq-slot-picker label { display:block; margin-bottom:.4rem; font-size:.85rem; }
+
+.zeroq-officer-card { display:grid; gap:.85rem; border-radius:16px; border-color:rgba(197,151,91,.2); background:linear-gradient(145deg,rgba(17,39,33,.9),rgba(12,25,31,.96)); }
+.zeroq-officer-card h2 { margin:.2rem 0; }
+.zeroq-doc-review,.zeroq-slot-row,.zeroq-audit-list > div { display:flex; justify-content:space-between; align-items:center; gap:1rem; padding:.75rem 0; border-bottom:1px solid rgba(197,151,91,.14); }
+.zeroq-doc-review > div:first-child,.zeroq-slot-row > div { min-width:0; display:grid; gap:.2rem; }
+.zeroq-doc-review small,.zeroq-slot-row small { display:block; color:var(--muted); overflow-wrap:anywhere; }
+.zeroq-slot-form { display:grid; gap:.8rem; padding:1rem; }
+.zeroq-audit-list > div:last-child,.zeroq-doc-review:last-child,.zeroq-slot-row:last-child { border-bottom:0; }
+.zeroq-audit-list span { color:var(--muted); font-size:.78rem; }
+@media(max-width:520px) { .zeroq-doc-review { align-items:flex-start; flex-direction:column; } .zeroq-doc-review .row { width:100%; } }
