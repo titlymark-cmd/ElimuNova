@@ -79,3 +79,12 @@
   .zeroq-pass-top { background: #fff; color: #111; }
   .zeroq-pass-top p, .zeroq-pass-note, .zeroq-pass-details span { color: #444; }
 }
+
+.zeroq-parent-card { display: grid; gap: .9rem; border-radius: 16px; border-color: rgba(197,151,91,.2); background: linear-gradient(145deg, rgba(17,39,33,.9), rgba(12,25,31,.96)); }
+.zeroq-parent-card h2 { margin: .2rem 0; }
+.zeroq-parent-divider { height: 1px; background: rgba(197,151,91,.16); }
+.zeroq-parent-meta { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: .8rem; }
+.zeroq-parent-meta > div { min-width: 0; }
+.zeroq-parent-meta span { display: block; margin-bottom: .2rem; color: var(--muted); font-size: .72rem; }
+.zeroq-parent-meta strong { display: block; overflow-wrap: anywhere; font-size: .9rem; text-transform: capitalize; }
+.zeroq-parent-note { margin: 0; color: #B8C8C1; font-size: .78rem; }

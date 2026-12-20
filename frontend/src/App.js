@@ -19,6 +19,7 @@ import Parents from './pages/admin/Parents';
 import ParentDashboard from './pages/parent/Dashboard';
 import ParentChild from './pages/parent/Child';
 import ParentAnnouncements from './pages/parent/Announcements';
+import ParentZeroQ from './pages/parent/ZeroQ';
 import TeacherDashboard from './pages/teacher/Dashboard';
 import TeacherClasses from './pages/teacher/Classes';
 import TeacherResults from './pages/teacher/Results';
@@ -44,7 +45,7 @@ const ADMIN_NAV = [
 ];
 const BURSAR_NAV = [ADMIN_NAV[0], ADMIN_NAV.find((n) => n.to === '/admin/fees')];
 const PARENT_NAV = [
-  { to: '/parent', label: 'My children', icon: 'users', end: true }, { to: '/parent/announcements', label: 'News', icon: 'bell' },
+  { to: '/parent', label: 'My children', icon: 'users', end: true }, { to: '/parent/zeroq', label: 'ZeroQ', icon: 'file' }, { to: '/parent/announcements', label: 'News', icon: 'bell' },
   { to: '/parent/settings', label: 'Settings', icon: 'gear' },
 ];
 const TEACHER_NAV = [
@@ -121,6 +122,7 @@ export default function App() {
       <Route element={<ProtectedRoute roles={['parent']} />}>
         <Route path="/parent" element={<AppShell nav={PARENT_NAV} bottom={PARENT_NAV} />}>
           <Route index element={<ParentDashboard />} />
+          <Route path="zeroq" element={<ParentZeroQ />} />
           <Route path="children/:id" element={<ParentChild />} />
           <Route path="announcements" element={<ParentAnnouncements />} />
           <Route path="settings" element={<Settings />} />

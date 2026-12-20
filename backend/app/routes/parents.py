@@ -2,7 +2,7 @@ from flask import Blueprint, request, g
 from sqlalchemy import or_
 
 from ..extensions import db
-from ..models import User, Student, Guardian, Term, Announcement
+from ..models import User, Student, Guardian, Term, Announcement, StudentApplication, ZeroQPass
 from ..services.finance import student_statement
 from ..utils.responses import ok, err
 from ..utils.security import roles_required, scoped_get, audit, ADMIN_ROLES
@@ -143,3 +143,33 @@ def child_timetable(student_id):
 @roles_required("parent")
 def parent_announcements():
     return ok(_announcements())
+
+
+@bp.get("/parent/zeroq")
+@roles_required("parent")
+def parent_zeroq():
+    """Read-only admission progress for children linked to this authenticated parent."""
+    out = []
+    for child in _children(g.user):
+        application = (StudentApplication.query
+                       .filter_by(school_id=g.user.school_id, student_id=child.id)
+                       .order_by(StudentApplication.updated_at.desc()).first())
+        admission_pass = (ZeroQPass.query
+                          .filter_by(school_id=g.user.school_id, student_id=child.id)
+                          .order_by(ZeroQPass.created_at.desc()).first())
+        out.append({
+            "student": {
+                "id": child.id,
+                "full_name": child.full_name,
+                "admission_number": child.admission_number,
+                "class": child.school_class.name if child.school_class else None,
+            },
+            "application_status": application.status if application else "not_found",
+            "pass": ({
+                "reference": admission_pass.reference,
+                "status": admission_pass.state(),
+                "expected_on": admission_pass.expected_on.isoformat(),
+                "expires_at": admission_pass.expires_at.isoformat(),
+            } if admission_pass else None),
+        })
+    return ok({"school": g.user.school.to_dict(public=True), "children": out})
