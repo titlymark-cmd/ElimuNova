@@ -1,4 +1,4 @@
-import ZeroQHome from './ZeroQHome';
+import ZeroQHome from '../landing/ZeroQHome';
 
 export default function Landing() {
   return <ZeroQHome />;
