@@ -25,7 +25,7 @@ function ProgressPreview() {
     <div className="zqh-preview">
       <div className="zqh-preview-head">
         <span className="zqh-file-icon"><Icon name="file" /></span>
-        <div className="zqh-preview-heading"><strong>Application Progress</strong><small>Form One · Sample intake</small></div>
+        <div className="zqh-preview-heading"><strong>Application Progress</strong><small>Form One · 2026 intake</small></div>
         <span className="zqh-in-progress"><i/> Sample</span>
       </div>
       <div className="zqh-mini-stats">
@@ -33,11 +33,11 @@ function ProgressPreview() {
         <div><span><Icon name="check" size={17}/> Complete</span><b className="zqh-green">2</b></div>
         <div><span><Icon name="clock" size={17}/> Incomplete</span><b>1</b></div>
       </div>
-      <div className="zqh-progress-title"><span>Overall progress</span><b>67%</b></div>
-      <div className="zqh-progress-track"><i style={{width:'67%'}}/></div>
+      <div className="zqh-progress-title"><span>Overall progress</span><b>100%</b></div>
+      <div className="zqh-progress-track"><i style={{width:'100%'}}/></div>
       {['Birth certificate','Assessment report','Previous school record'].map((item,i)=><div className="zqh-doc-row" key={item}>
-        <span className="zqh-doc-shield"><Icon name="shield" size={18}/></span><span className="zqh-doc-copy"><strong>{item}</strong><small>{i===2?'Awaiting upload':'Received · Under review'}</small></span>
-        <span className={i===2?'zqh-pending':'zqh-verified'}>{i===2?'Pending':'Received'}</span>
+        <span className="zqh-doc-shield"><Icon name="shield" size={18}/></span><span className="zqh-doc-copy"><strong>{item}</strong><small>{i===0?'Verified · KNEC System':i===1?'Verified · School Portal':'Verified · Transferred'}</small></span>
+        <span className={'zqh-verified'}>{'Verified'}</span>
       </div>)}
       <div className="zqh-preview-foot"><span><span className="zqh-kenya-flag">🇰🇪</span> Kenya</span><span>Illustrative preview <Icon name="arrow" size={15}/></span></div>
     </div>
